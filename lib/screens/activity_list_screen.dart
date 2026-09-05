@@ -4,9 +4,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'add_activity_screen.dart';
 
 class ActivityListScreen extends StatelessWidget {
-  final String? patientId; // Added optional constructor variable
+  final String? patientId;
 
   const ActivityListScreen({super.key, this.patientId});
+
+  // Navy Theme Palette
+  static const Color primaryNavy = Color(0xFF0F3866);
+  static const Color accentBlue = Color(0xFF1E56A0);
 
   void deleteActivity(BuildContext context, String docId) async {
     try {
@@ -27,30 +31,37 @@ class ActivityListScreen extends StatelessWidget {
     final bool isCaregiverView = patientId != null;
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
         title: const Text("Activity Log", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        backgroundColor: const Color(0xFF4CA1AF),
+        backgroundColor: primaryNavy,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddActivityScreen())
+          context,
+          MaterialPageRoute(builder: (context) => const AddActivityScreen()),
         ),
-        backgroundColor: const Color(0xFF4CA1AF),
+        backgroundColor: accentBlue,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(isCaregiverView ? "Log Patient Activity" : "Log Activity", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        label: Text(
+          isCaregiverView ? "Log Patient Activity" : "Log Activity",
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
       ),
       body: Column(
         children: [
+          // Header Banner
           Container(
             width: double.infinity,
             padding: const EdgeInsets.only(bottom: 30, left: 24, right: 24, top: 10),
             decoration: const BoxDecoration(
-              color: Color(0xFF4CA1AF),
-              borderRadius: BorderRadius.only(bottomLeft: Radius.circular(30), bottomRight: Radius.circular(30)),
+              color: primaryNavy,
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(30),
+                bottomRight: Radius.circular(30),
+              ),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,6 +73,7 @@ class ActivityListScreen extends StatelessWidget {
             ),
           ),
 
+          // Main Activity List
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
@@ -70,11 +82,22 @@ class ActivityListScreen extends StatelessWidget {
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: Color(0xFF4CA1AF)));
+                  return const Center(child: CircularProgressIndicator(color: primaryNavy));
                 }
+
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return const Center(
-                    child: Text("No activities logged yet.", textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 16)),
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.directions_run_outlined, size: 70, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          "No activities logged yet.",
+                          style: TextStyle(fontSize: 16, color: Colors.grey[600], fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
                   );
                 }
 
@@ -87,28 +110,45 @@ class ActivityListScreen extends StatelessWidget {
                     String docId = doc.id;
 
                     return Card(
-                      elevation: 2,
+                      elevation: 3,
+                      shadowColor: Colors.black12,
                       margin: const EdgeInsets.only(bottom: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                        leading: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: Colors.orange.withAlpha(25), shape: BoxShape.circle),
-                          child: const Icon(Icons.directions_run, color: Colors.orange),
-                        ),
-                        title: Text(data['type'] ?? 'Activity', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C3E50), fontSize: 18)),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 4),
-                            Text("Duration: ${data['value'] ?? 'N/A'}", style: const TextStyle(color: Colors.black87)),
-                            Text("Note: ${data['unit'] ?? 'No notes'}", style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                          ],
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                          onPressed: () => deleteActivity(context, docId),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          leading: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: primaryNavy.withOpacity(0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.directions_run, color: primaryNavy),
+                          ),
+                          title: Text(
+                            data['type'] ?? 'Activity',
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: primaryNavy, fontSize: 18),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 4),
+                              Text(
+                                "Duration: ${data['value'] ?? 'N/A'}",
+                                style: const TextStyle(color: accentBlue, fontWeight: FontWeight.w600, fontSize: 14),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                "Note: ${data['unit'] ?? 'No notes'}",
+                                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                              ),
+                            ],
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                            onPressed: () => deleteActivity(context, docId),
+                          ),
                         ),
                       ),
                     );

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/activity_model.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
 
 class AddActivityScreen extends StatefulWidget {
-  final String? patientId; // Added parameter
+  final String? patientId;
 
   const AddActivityScreen({super.key, this.patientId});
 
@@ -24,6 +25,10 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
   bool _enableAlarm = false;
   bool _isLoading = false;
 
+  // Navy Theme Palette
+  static const Color primaryNavy = Color(0xFF0F3866);
+  static const Color accentBlue = Color(0xFF1E56A0);
+
   @override
   void initState() {
     super.initState();
@@ -40,9 +45,9 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF4CA1AF),
+              primary: primaryNavy,
               onPrimary: Colors.white,
-              onSurface: Color(0xFF2C3E50),
+              onSurface: primaryNavy,
             ),
           ),
           child: child!,
@@ -64,9 +69,9 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF4CA1AF),
+              primary: primaryNavy,
               onPrimary: Colors.white,
-              onSurface: Color(0xFF2C3E50),
+              onSurface: primaryNavy,
             ),
           ),
           child: child!,
@@ -81,9 +86,21 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
   }
 
   void saveActivity() async {
-    if (_nameController.text.isEmpty || _selectedDate == null || _selectedTime == null) {
+    final String activityName = _nameController.text.trim();
+    final String duration = _durationController.text.trim();
+    final String notes = _notesController.text.trim();
+
+    // STRICT VALIDATION: Name, Duration, Notes, Date, AND Time are required
+    if (activityName.isEmpty ||
+        duration.isEmpty ||
+        notes.isEmpty ||
+        _selectedDate == null ||
+        _selectedTime == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Activity Name, Date, and Time are required.")),
+        const SnackBar(
+          content: Text("You must fill all fields and select both Date and Time before continuing!"),
+          backgroundColor: Colors.redAccent,
+        ),
       );
       return;
     }
@@ -91,15 +108,73 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
     setState(() => _isLoading = true);
 
     try {
-      String formattedDate = _selectedDate!.toString().substring(0, 10);
+      final String formattedDate = _selectedDate!.toString().substring(0, 10);
+      final String formattedTime = _selectedTime!.format(context);
       final String targetUid = widget.patientId ?? FirebaseAuth.instance.currentUser?.uid ?? '';
 
+      // 1. QUERY BOTH POTENTIAL FIRESTORE COLLECTIONS FOR DUPLICATE CHECKS
+      final subColQuery = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(targetUid)
+          .collection('activities')
+          .get();
+
+      final topColQuery = await FirebaseFirestore.instance
+          .collection('activities')
+          .where('userId', isEqualTo: targetUid)
+          .get();
+
+      List<QueryDocumentSnapshot> allDocs = [
+        ...subColQuery.docs,
+        ...topColQuery.docs,
+      ];
+
+      bool isDuplicate = false;
+
+      for (var doc in allDocs) {
+        final data = doc.data() as Map<String, dynamic>;
+
+        // Handle variations in field names ('type' or 'name')
+        final String existingName = (data['type'] ?? data['name'] ?? '').toString().trim();
+        final String existingDate = (data['date'] ?? '').toString().trim();
+        final String existingTime = (data['time'] ?? '').toString().trim();
+
+        // Check matching activity name, date, and time
+        if (existingName.toLowerCase() == activityName.toLowerCase() &&
+            existingDate == formattedDate &&
+            (existingTime.isEmpty || existingTime == formattedTime)) {
+          isDuplicate = true;
+          break;
+        }
+      }
+
+      // 2. SHOW BOTTOM TOAST MESSAGE IF DUPLICATE IS FOUND
+      if (isDuplicate) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                "This activity is already entered at this time",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 14),
+              ),
+              backgroundColor: Colors.black87,
+              behavior: SnackBarBehavior.fixed,
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      // 3. SAVE ACTIVITY IF NO DUPLICATE IS FOUND
       ActivityModel newActivity = ActivityModel(
         id: '',
         userId: targetUid,
-        type: _nameController.text,
-        value: _durationController.text,
-        unit: _notesController.text,
+        type: activityName,
+        value: duration,
+        unit: notes,
         date: formattedDate,
       );
 
@@ -108,8 +183,11 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
       if (res == "success") {
         if (_enableAlarm) {
           DateTime scheduledDate = DateTime(
-              _selectedDate!.year, _selectedDate!.month, _selectedDate!.day,
-              _selectedTime!.hour, _selectedTime!.minute
+            _selectedDate!.year,
+            _selectedDate!.month,
+            _selectedDate!.day,
+            _selectedTime!.hour,
+            _selectedTime!.minute,
           );
 
           if (scheduledDate.isAfter(DateTime.now())) {
@@ -117,16 +195,19 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
             await NotificationService().scheduleNotification(
               id: notificationId,
               title: "Activity Reminder!",
-              body: "It's time for your ${_nameController.text} (${_durationController.text}).",
+              body: "It's time for your $activityName ($duration).",
               scheduledTime: scheduledDate,
             );
           }
         }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(_enableAlarm ? "Activity & Alarm saved!" : "Activity logged successfully!")
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(_enableAlarm ? "Activity & Alarm saved!" : "Activity logged successfully!"),
+              backgroundColor: Colors.green,
+            ),
+          );
           Navigator.pop(context);
         }
       } else {
@@ -136,11 +217,13 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error saving: $e")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error saving: $e")),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-
-    setState(() => _isLoading = false);
   }
 
   @override
@@ -154,10 +237,13 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
-        title: const Text("Log Activity", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        backgroundColor: const Color(0xFF4CA1AF),
+        title: const Text(
+          "Log Activity",
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+        backgroundColor: primaryNavy,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -168,19 +254,27 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
               width: double.infinity,
               padding: const EdgeInsets.only(bottom: 30, left: 24, right: 24, top: 10),
               decoration: const BoxDecoration(
-                color: Color(0xFF4CA1AF),
-                borderRadius: BorderRadius.only(bottomLeft: Radius.circular(30), bottomRight: Radius.circular(30)),
+                color: primaryNavy,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(30),
+                  bottomRight: Radius.circular(30),
+                ),
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Healthy Habits", style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text(
+                    "Healthy Habits",
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
                   SizedBox(height: 8),
-                  Text("Plan your exercises and set reminders.", style: TextStyle(fontSize: 14, color: Colors.white70)),
+                  Text(
+                    "Plan your exercises and set reminders.",
+                    style: TextStyle(fontSize: 14, color: Colors.white70),
+                  ),
                 ],
               ),
             ),
-
             Padding(
               padding: const EdgeInsets.all(24.0),
               child: Card(
@@ -192,25 +286,44 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Activity Details", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF2C3E50))),
+                      const Text(
+                        "Activity Details",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: primaryNavy),
+                      ),
                       const SizedBox(height: 16),
-
-                      _buildInputField(controller: _nameController, label: "Activity Name", hint: "e.g., Morning Walk, Yoga", icon: Icons.directions_run),
+                      _buildInputField(
+                        controller: _nameController,
+                        label: "Activity Name *",
+                        hint: "e.g., Morning Walk, Yoga",
+                        icon: Icons.directions_run,
+                      ),
                       const SizedBox(height: 16),
-                      _buildInputField(controller: _durationController, label: "Duration / Amount", hint: "e.g., 30 mins, 2 Liters", icon: Icons.timer_outlined),
+                      _buildInputField(
+                        controller: _durationController,
+                        label: "Duration / Amount *",
+                        hint: "e.g., 30 mins, 2 Liters",
+                        icon: Icons.timer_outlined,
+                      ),
                       const SizedBox(height: 16),
-                      _buildInputField(controller: _notesController, label: "Notes", hint: "e.g., Don't forget water!", icon: Icons.notes),
-
+                      _buildInputField(
+                        controller: _notesController,
+                        label: "Notes *",
+                        hint: "e.g., Don't forget water!",
+                        icon: Icons.notes,
+                      ),
                       const SizedBox(height: 28),
                       const Divider(),
                       const SizedBox(height: 16),
-
-                      const Text("When is this happening?", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF2C3E50))),
+                      const Text(
+                        "When is this happening? *",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: primaryNavy),
+                      ),
                       const SizedBox(height: 16),
-
                       _buildPickerButton(
                         context: context,
-                        label: _selectedDate == null ? "Tap to select Date" : _selectedDate!.toString().substring(0, 10),
+                        label: _selectedDate == null
+                            ? "Tap to select Date *"
+                            : _selectedDate!.toString().substring(0, 10),
                         icon: Icons.calendar_today,
                         isPlaceholder: _selectedDate == null,
                         onTap: () => _selectDate(context),
@@ -218,23 +331,32 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
                       const SizedBox(height: 12),
                       _buildPickerButton(
                         context: context,
-                        label: _selectedTime == null ? "Tap to select Time" : _selectedTime!.format(context),
+                        label: _selectedTime == null
+                            ? "Tap to select Time *"
+                            : _selectedTime!.format(context),
                         icon: Icons.access_time,
                         isPlaceholder: _selectedTime == null,
                         onTap: () => _selectTime(context),
                       ),
-
                       const SizedBox(height: 16),
-
                       SwitchListTile(
-                        title: const Text("Set Reminder Alarm", style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2C3E50))),
-                        subtitle: const Text("Get a push notification at this time.", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        title: const Text(
+                          "Set Reminder Alarm",
+                          style: TextStyle(fontWeight: FontWeight.bold, color: primaryNavy),
+                        ),
+                        subtitle: const Text(
+                          "Get a push notification at this time.",
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
                         value: _enableAlarm,
-                        activeColor: const Color(0xFF4CA1AF),
+                        activeColor: accentBlue,
                         secondary: Container(
                           padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), shape: BoxShape.circle),
-                          child: const Icon(Icons.notifications_active_outlined, color: Colors.orange),
+                          decoration: BoxDecoration(
+                            color: accentBlue.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.notifications_active_outlined, color: accentBlue),
                         ),
                         onChanged: (bool value) {
                           setState(() {
@@ -243,23 +365,24 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
                         },
                         contentPadding: EdgeInsets.zero,
                       ),
-
                       const SizedBox(height: 32),
-
                       SizedBox(
                         width: double.infinity,
                         height: 55,
                         child: ElevatedButton(
-                          onPressed: saveActivity,
+                          onPressed: _isLoading ? null : saveActivity,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4CA1AF),
+                            backgroundColor: accentBlue,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             elevation: 2,
                           ),
                           child: _isLoading
                               ? const CircularProgressIndicator(color: Colors.white)
-                              : const Text('SAVE ACTIVITY', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                              : const Text(
+                            'SAVE ACTIVITY',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                          ),
                         ),
                       ),
                     ],
@@ -273,17 +396,23 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
     );
   }
 
-  Widget _buildInputField({required TextEditingController controller, required String label, required String hint, required IconData icon}) {
+  Widget _buildInputField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+  }) {
     return TextField(
       controller: controller,
       decoration: InputDecoration(
         labelText: label,
+        labelStyle: const TextStyle(color: primaryNavy),
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF4CA1AF)),
+        prefixIcon: Icon(icon, color: accentBlue),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF4CA1AF), width: 2),
+          borderSide: const BorderSide(color: accentBlue, width: 2),
         ),
         filled: true,
         fillColor: Colors.grey[50],
@@ -291,27 +420,33 @@ class _AddActivityScreenState extends State<AddActivityScreen> {
     );
   }
 
-  Widget _buildPickerButton({required BuildContext context, required String label, required IconData icon, required bool isPlaceholder, required VoidCallback onTap}) {
+  Widget _buildPickerButton({
+    required BuildContext context,
+    required String label,
+    required IconData icon,
+    required bool isPlaceholder,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         decoration: BoxDecoration(
-            color: const Color(0xFF4CA1AF).withValues(alpha: 0.05),
-            border: Border.all(color: const Color(0xFF4CA1AF).withValues(alpha: 0.3)),
-            borderRadius: BorderRadius.circular(12)
+          color: primaryNavy.withValues(alpha: 0.05),
+          border: Border.all(color: primaryNavy.withValues(alpha: 0.2)),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            Icon(icon, color: const Color(0xFF4CA1AF)),
+            Icon(icon, color: accentBlue),
             const SizedBox(width: 16),
             Text(
               label,
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: isPlaceholder ? FontWeight.normal : FontWeight.bold,
-                color: isPlaceholder ? Colors.grey[600] : const Color(0xFF2C3E50),
+                color: isPlaceholder ? Colors.grey[600] : primaryNavy,
               ),
             ),
           ],

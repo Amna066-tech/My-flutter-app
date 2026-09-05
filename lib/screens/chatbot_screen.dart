@@ -12,8 +12,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
+  static const Color primaryNavy = Color(0xFF0F3866);
+
   // TODO: Replace this with your actual API key from Google AI Studio
-  static const String _apiKey = 'AIzaSyAO3IyeZbaQOCESHw0o3WnKsovm6LOBSts';
+  static const String _apiKey = 'AQ.Ab8RN6I3vgeyMGyi7IFKvQa4BxHeUbed4XAa7Gq7GPZFOsiNRw';
 
   late final GenerativeModel _model;
   late final ChatSession _chat;
@@ -29,11 +31,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   void _initializeChat() {
-    // 1. Setup the Gemini 1.5 Flash Model
+    // 1. Setup the Gemini Flash Model
     _model = GenerativeModel(
       model: 'gemini-2.5-flash',
       apiKey: _apiKey,
-      // The system instruction gives your AI its "personality" and knowledge boundaries
       systemInstruction: Content.system(
           'You are MedicareBot, a helpful AI health assistant built into the Medicare app. '
               'Answer questions about medicines, health routines, and general medical inquiries. '
@@ -41,7 +42,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       ),
     );
 
-    // 2. Start a chat session so the AI remembers the conversation history
+    // 2. Start a chat session
     _chat = _model.startChat();
 
     // 3. Add a welcome message to the UI
@@ -53,7 +54,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   Future<void> _sendMessage(String text) async {
     if (text.trim().isEmpty) return;
-    if (_apiKey == 'YOUR_API_KEY_HERE') {
+    if (_apiKey.isEmpty || _apiKey == 'YOUR_API_KEY_HERE') {
       _showError('Please put your Google API Key in the code first!');
       return;
     }
@@ -78,9 +79,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         });
       });
     } catch (e) {
-      // This prints the exact error to your Android Studio console (Run tab)
-      print("GEMINI API ERROR: $e");
-      // This shows the exact error in the red snackbar
+      debugPrint("GEMINI API ERROR: $e");
       _showError('Error: $e');
     } finally {
       setState(() {
@@ -104,17 +103,23 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message, style: const TextStyle(color: Colors.white)), backgroundColor: Colors.red),
+      SnackBar(
+        content: Text(message, style: const TextStyle(color: Colors.white)),
+        backgroundColor: Colors.red,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
-        title: const Text("Medicare AI Assistant"),
-        backgroundColor: const Color(0xFF4CA1AF), // Your app's theme color
+        title: const Text(
+          "Medicare AI Assistant",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: primaryNavy,
         foregroundColor: Colors.white,
         elevation: 0,
       ),
@@ -138,7 +143,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           if (_isLoading)
             const Padding(
               padding: EdgeInsets.all(8.0),
-              child: CircularProgressIndicator(color: Color(0xFF4CA1AF)),
+              child: CircularProgressIndicator(color: primaryNavy),
             ),
 
           // The Input Field Area
@@ -147,7 +152,11 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -5))
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, -5),
+                )
               ],
             ),
             child: Row(
@@ -163,7 +172,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       ),
                       filled: true,
                       fillColor: Colors.grey[200],
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
                     ),
                     onSubmitted: _sendMessage,
                   ),
@@ -171,7 +183,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 const SizedBox(width: 12),
                 Container(
                   decoration: const BoxDecoration(
-                    color: Color(0xFF4CA1AF),
+                    color: primaryNavy,
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
@@ -187,16 +199,18 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     );
   }
 
-  // Helper widget to draw the chat bubbles beautifully
+  // Helper widget to draw chat bubbles
   Widget _buildMessageBubble(String text, bool isUser) {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
         decoration: BoxDecoration(
-          color: isUser ? const Color(0xFF4CA1AF) : Colors.white,
+          color: isUser ? primaryNavy : Colors.white,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(20),
             topRight: const Radius.circular(20),
@@ -204,13 +218,18 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             bottomRight: isUser ? const Radius.circular(0) : const Radius.circular(20),
           ),
           boxShadow: [
-            if (!isUser) BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 5, offset: const Offset(0, 2))
+            if (!isUser)
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
+              )
           ],
         ),
         child: Text(
           text,
           style: TextStyle(
-            color: isUser ? Colors.white : const Color(0xFF2C3E50),
+            color: isUser ? Colors.white : const Color(0xFF0F3866),
             fontSize: 15,
           ),
         ),

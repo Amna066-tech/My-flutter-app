@@ -10,6 +10,10 @@ class MedicationListScreen extends StatelessWidget {
 
   const MedicationListScreen({super.key, this.patientId});
 
+  // Navy Blue Theme Colors
+  static const Color primaryNavy = Color(0xFF0F3866);
+  static const Color accentBlue = Color(0xFF1E56A0);
+
   void updateDoseStatus(BuildContext context, String docId, int doseIndex, String status) async {
     try {
       await FirebaseFirestore.instance.collection('medications').doc(docId).set({
@@ -20,7 +24,9 @@ class MedicationListScreen extends StatelessWidget {
       }, SetOptions(merge: true));
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Dose ${doseIndex + 1} marked as $status")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Dose ${doseIndex + 1} marked as $status")),
+        );
       }
     } catch (e) {
       if (context.mounted) {
@@ -48,40 +54,47 @@ class MedicationListScreen extends StatelessWidget {
     final bool isCaregiverView = patientId != null;
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
-        title: const Text("My Medications", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        backgroundColor: const Color(0xFF4CA1AF),
+        title: const Text("Medication Reminders", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        backgroundColor: primaryNavy,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       floatingActionButton: isCaregiverView
           ? null
-          : FloatingActionButton.extended(
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AddMedicationScreen())),
-        backgroundColor: const Color(0xFF4CA1AF),
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text("Add Med", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          : FloatingActionButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const AddMedicationScreen()),
+        ),
+        backgroundColor: accentBlue,
+        child: const Icon(Icons.add, color: Colors.white),
       ),
       body: Column(
         children: [
+          // TOP HEADER BANNER
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.only(bottom: 30, left: 24, right: 24, top: 10),
+            padding: const EdgeInsets.only(bottom: 24, left: 24, right: 24, top: 10),
             decoration: const BoxDecoration(
-              color: Color(0xFF4CA1AF),
-              borderRadius: BorderRadius.only(bottomLeft: Radius.circular(30), bottomRight: Radius.circular(30)),
+              color: primaryNavy,
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(30),
+                bottomRight: Radius.circular(30),
+              ),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("Daily Routine", style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white)),
-                SizedBox(height: 8),
+                Text("Daily Routine", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                SizedBox(height: 6),
                 Text("Manage your prescriptions and track every dose.", style: TextStyle(fontSize: 14, color: Colors.white70)),
               ],
             ),
           ),
 
+          // MEDICATION LIST / EMPTY STATE
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
@@ -90,11 +103,22 @@ class MedicationListScreen extends StatelessWidget {
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: Color(0xFF4CA1AF)));
+                  return const Center(child: CircularProgressIndicator(color: primaryNavy));
                 }
+
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return const Center(
-                    child: Text("No medications found.", textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 16)),
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.medical_information_outlined, size: 70, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          "No medications scheduled yet.",
+                          style: TextStyle(fontSize: 16, color: Colors.grey[600], fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
                   );
                 }
 
@@ -108,16 +132,15 @@ class MedicationListScreen extends StatelessWidget {
 
                     List<dynamic> times = data['reminderTimes'] ?? [];
                     Map<String, dynamic> doseStatuses = data['doseStatuses'] ?? {};
-
-                    // NEW DATA EXTRACTION: Pull health condition string details cleanly
                     String diseaseName = data['diseaseName'] ?? 'General Care';
 
                     return Card(
-                      elevation: 3,
+                      elevation: 4,
+                      shadowColor: Colors.black12,
                       margin: const EdgeInsets.only(bottom: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       child: Padding(
-                        padding: const EdgeInsets.all(16.0),
+                        padding: const EdgeInsets.all(18.0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -127,21 +150,38 @@ class MedicationListScreen extends StatelessWidget {
                                 Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.all(10),
+                                      padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
-                                          color: Colors.blue.withOpacity(0.1),
-                                          shape: BoxShape.circle
+                                        color: primaryNavy.withOpacity(0.1),
+                                        shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(Icons.medication, color: Colors.blue),
+                                      child: const Icon(Icons.medication_liquid, color: primaryNavy),
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 14),
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(data['name'] ?? 'Unknown', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50))),
-                                        // UPDATED UI: Includes health condition layout directly under subheadings
-                                        Text("For: $diseaseName", style: const TextStyle(color: Color(0xFF4CA1AF), fontWeight: FontWeight.w600, fontSize: 13)),
-                                        Text("${data['dosage']} • ${data['frequency']}", style: const TextStyle(color: Colors.grey)),
+                                        Text(
+                                          data['name'] ?? 'Unknown',
+                                          style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                            color: primaryNavy,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          "For: $diseaseName",
+                                          style: const TextStyle(
+                                            color: accentBlue,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                        Text(
+                                          "${data['dosage']} • ${data['frequency']}",
+                                          style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -155,20 +195,28 @@ class MedicationListScreen extends StatelessWidget {
                                           userId: data['userId'] ?? '',
                                           name: data['name'] ?? '',
                                           dosage: data['dosage'] ?? '',
-                                          diseaseName: diseaseName, // PASS TO EDIT
+                                          diseaseName: diseaseName,
                                           frequency: data['frequency'] ?? 'Once a day',
                                           startDate: data['startDate'] ?? '',
                                           endDate: data['endDate'] ?? '',
                                           reminderTimes: times,
                                         );
-                                        Navigator.push(context, MaterialPageRoute(builder: (context) => EditMedicationScreen(medication: currentMed)));
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => EditMedicationScreen(medication: currentMed),
+                                          ),
+                                        );
                                       } else if (value == 'delete') {
                                         deleteMedication(context, docId);
                                       }
                                     },
                                     itemBuilder: (context) => [
                                       const PopupMenuItem(value: 'edit', child: Text("Edit")),
-                                      const PopupMenuItem(value: 'delete', child: Text("Delete", style: TextStyle(color: Colors.red))),
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text("Delete", style: TextStyle(color: Colors.redAccent)),
+                                      ),
                                     ],
                                   )
                               ],
@@ -185,23 +233,29 @@ class MedicationListScreen extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                        "Dose ${doseIndex + 1} (${times[doseIndex]})",
-                                        style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF2C3E50))
+                                      "Dose ${doseIndex + 1} (${times[doseIndex]})",
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: primaryNavy,
+                                      ),
                                     ),
-
                                     isLocked
                                         ? Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                       decoration: BoxDecoration(
-                                          color: currentStatus == "Taken" ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
-                                          borderRadius: BorderRadius.circular(20)
+                                        color: currentStatus == "Taken"
+                                            ? Colors.green.withOpacity(0.12)
+                                            : Colors.red.withOpacity(0.12),
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Text(
-                                          currentStatus,
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: currentStatus == "Taken" ? Colors.green : Colors.red
-                                          )
+                                        currentStatus,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: currentStatus == "Taken"
+                                              ? Colors.green[700]
+                                              : Colors.red[700],
+                                        ),
                                       ),
                                     )
                                         : Row(

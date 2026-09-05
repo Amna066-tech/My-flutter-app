@@ -41,48 +41,49 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDeZxa5Y2IivJxSqg7gEXlagRwlXFoFTw0',
-    appId: '1:287163138298:web:0175739fb26cd6264dc943',
-    messagingSenderId: '287163138298',
-    projectId: 'medicarex-fa4c0',
-    authDomain: 'medicarex-fa4c0.firebaseapp.com',
-    storageBucket: 'medicarex-fa4c0.firebasestorage.app',
-    measurementId: 'G-5SQVHW1WQ0',
+    apiKey: 'AIzaSyADwf7Tmm5Pq-6TIWgTngaXhBKRwH9N1qc',
+    appId: '1:438297018316:web:e61773c101537d3018a769',
+    messagingSenderId: '438297018316',
+    projectId: 'medicare-app-dfb1a',
+    authDomain: 'medicare-app-dfb1a.firebaseapp.com',
+    storageBucket: 'medicare-app-dfb1a.firebasestorage.app',
+    measurementId: 'G-KGYYE29CYN',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCNQuYF7Y8r_fkhKFlAaS6LQD3Gt75bLcc',
-    appId: '1:287163138298:android:d36b84f37386d0f34dc943',
-    messagingSenderId: '287163138298',
-    projectId: 'medicarex-fa4c0',
-    storageBucket: 'medicarex-fa4c0.firebasestorage.app',
+    apiKey: 'AIzaSyCYhVyRXH1c2YqlskHiZctHgniOEtIh598',
+    appId: '1:438297018316:android:d1c2b08b33cab9a718a769',
+    messagingSenderId: '438297018316',
+    projectId: 'medicare-app-dfb1a',
+    storageBucket: 'medicare-app-dfb1a.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAWzxy58-8_eyRhPI7B3AH9C2YFKJkZTeg',
-    appId: '1:287163138298:ios:4759d34ee9089f534dc943',
-    messagingSenderId: '287163138298',
-    projectId: 'medicarex-fa4c0',
-    storageBucket: 'medicarex-fa4c0.firebasestorage.app',
+    apiKey: 'AIzaSyAwg3EWF8W2dYtY8BzlatHH8yCjwnQuW2Y',
+    appId: '1:438297018316:ios:b7087ad476beecf318a769',
+    messagingSenderId: '438297018316',
+    projectId: 'medicare-app-dfb1a',
+    storageBucket: 'medicare-app-dfb1a.firebasestorage.app',
     iosBundleId: 'com.example.medicareApp',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyAWzxy58-8_eyRhPI7B3AH9C2YFKJkZTeg',
-    appId: '1:287163138298:ios:4759d34ee9089f534dc943',
-    messagingSenderId: '287163138298',
-    projectId: 'medicarex-fa4c0',
-    storageBucket: 'medicarex-fa4c0.firebasestorage.app',
+    apiKey: 'AIzaSyAwg3EWF8W2dYtY8BzlatHH8yCjwnQuW2Y',
+    appId: '1:438297018316:ios:b7087ad476beecf318a769',
+    messagingSenderId: '438297018316',
+    projectId: 'medicare-app-dfb1a',
+    storageBucket: 'medicare-app-dfb1a.firebasestorage.app',
     iosBundleId: 'com.example.medicareApp',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyDeZxa5Y2IivJxSqg7gEXlagRwlXFoFTw0',
-    appId: '1:287163138298:web:9b7aae5ca356309a4dc943',
-    messagingSenderId: '287163138298',
-    projectId: 'medicarex-fa4c0',
-    authDomain: 'medicarex-fa4c0.firebaseapp.com',
-    storageBucket: 'medicarex-fa4c0.firebasestorage.app',
-    measurementId: 'G-NJB4QKBDXN',
+    apiKey: 'AIzaSyADwf7Tmm5Pq-6TIWgTngaXhBKRwH9N1qc',
+    appId: '1:438297018316:web:896fb978cbe28ada18a769',
+    messagingSenderId: '438297018316',
+    projectId: 'medicare-app-dfb1a',
+    authDomain: 'medicare-app-dfb1a.firebaseapp.com',
+    storageBucket: 'medicare-app-dfb1a.firebasestorage.app',
+    measurementId: 'G-NKVLERV6YL',
   );
+
 }

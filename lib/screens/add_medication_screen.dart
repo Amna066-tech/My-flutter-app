@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/medication_model.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
@@ -16,14 +17,18 @@ class AddMedicationScreen extends StatefulWidget {
 class _AddMedicationScreenState extends State<AddMedicationScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _dosageController = TextEditingController();
-  // NEW: Controller to capture disease name details
   final TextEditingController _diseaseController = TextEditingController();
+  final TextEditingController _stockController = TextEditingController();
 
   String _selectedFrequency = "Once a day";
   int _doseCount = 1;
   List<TimeOfDay?> _selectedTimes = [null];
 
   bool _isLoading = false;
+
+  // Navy Theme Palette
+  static const Color primaryNavy = Color(0xFF0F3866);
+  static const Color accentBlue = Color(0xFF1E56A0);
 
   @override
   void initState() {
@@ -35,9 +40,13 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     if (newFrequency == null) return;
     setState(() {
       _selectedFrequency = newFrequency;
-      if (newFrequency == "Once a day") _doseCount = 1;
-      else if (newFrequency == "Twice a day") _doseCount = 2;
-      else if (newFrequency == "3 times a day") _doseCount = 3;
+      if (newFrequency == "Once a day") {
+        _doseCount = 1;
+      } else if (newFrequency == "Twice a day") {
+        _doseCount = 2;
+      } else if (newFrequency == "3 times a day") {
+        _doseCount = 3;
+      }
 
       List<TimeOfDay?> newTimes = List.generate(_doseCount, (index) => null);
       for (int i = 0; i < _doseCount && i < _selectedTimes.length; i++) {
@@ -55,9 +64,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF4CA1AF),
+              primary: primaryNavy,
               onPrimary: Colors.white,
-              onSurface: Color(0xFF2C3E50),
+              onSurface: primaryNavy,
             ),
           ),
           child: child!,
@@ -72,101 +81,204 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   }
 
   void saveMedication() async {
-    // UPDATED VALIDATION: Ensures disease name value isn't sent empty
-    if (_nameController.text.isEmpty || _diseaseController.text.isEmpty || _selectedTimes.contains(null)) {
+    final String medName = _nameController.text.trim();
+    final String disease = _diseaseController.text.trim();
+    final String stockText = _stockController.text.trim();
+
+    if (medName.isEmpty || disease.isEmpty || _selectedTimes.contains(null)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Name, Condition/Disease and ALL Reminder Times are required!")),
+        const SnackBar(
+          content: Text("Name, Condition/Disease and ALL Reminder Times are required!"),
+        ),
       );
       return;
     }
 
     setState(() => _isLoading = true);
 
-    List<String> formattedTimes = _selectedTimes.map((time) => time!.format(context)).toList();
-    final String targetUid = widget.patientId ?? FirebaseAuth.instance.currentUser?.uid ?? '';
+    List<String> formattedTimes =
+    _selectedTimes.map((time) => time!.format(context)).toList();
+    final String targetUid =
+        widget.patientId ?? FirebaseAuth.instance.currentUser?.uid ?? '';
+    final int? stockCount = int.tryParse(stockText);
 
-    // Create model instance containing the disease variable
-    MedicationModel newMed = MedicationModel(
-      id: '',
-      userId: targetUid,
-      name: _nameController.text,
-      dosage: _dosageController.text,
-      diseaseName: _diseaseController.text, // NEW FIELD DEFINED
-      frequency: _selectedFrequency,
-      startDate: DateTime.now().toString().substring(0, 10),
-      endDate: "Ongoing",
-      reminderTimes: formattedTimes,
-    );
+    try {
+      // 1. QUERY BOTH POTENTIAL COLLECTIONS TO ENSURE ALL EXISTING MEDICATIONS ARE CHECKED
+      final subColQuery = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(targetUid)
+          .collection('medications')
+          .get();
 
-    // If DatabaseService accepts a MedicationModel, update its addMedication(newMed) implementation to save toMap()
-    String res = await DatabaseService().addMedication(newMed);
+      final topColQuery = await FirebaseFirestore.instance
+          .collection('medications')
+          .where('userId', isEqualTo: targetUid)
+          .get();
 
-    if (res == "success") {
-      try {
-        for (int i = 0; i < _selectedTimes.length; i++) {
-          final time = _selectedTimes[i]!;
-          final now = DateTime.now();
-          DateTime scheduledDate = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+      List<QueryDocumentSnapshot> allDocs = [
+        ...subColQuery.docs,
+        ...topColQuery.docs,
+      ];
 
-          if (scheduledDate.isBefore(now)) {
-            scheduledDate = scheduledDate.add(const Duration(days: 1));
+      bool isDuplicate = false;
+
+      for (var doc in allDocs) {
+        final data = doc.data() as Map<String, dynamic>;
+
+        final String existingName = (data['name'] ?? data['medicineName'] ?? '')
+            .toString()
+            .trim();
+
+        if (existingName.toLowerCase() == medName.toLowerCase()) {
+          List<dynamic> existingTimes = data['reminderTimes'] ?? [];
+
+          if (data['time'] != null) {
+            existingTimes.add(data['time']);
           }
 
-          int notificationId = scheduledDate.millisecondsSinceEpoch.remainder(100000) + i;
+          for (String newTime in formattedTimes) {
+            if (existingTimes.contains(newTime)) {
+              isDuplicate = true;
+              break;
+            }
+          }
+        }
+        if (isDuplicate) break;
+      }
 
-          await NotificationService().scheduleNotification(
-            id: notificationId,
-            title: "Time for Dose ${i + 1} of ${_nameController.text}!",
-            body: "Please take ${_dosageController.text}.",
-            scheduledTime: scheduledDate,
+      // 2. SHOW BOTTOM TOAST MESSAGE IF DUPLICATE MEDICATION IS FOUND
+      if (isDuplicate) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                "This medicine is already entered at this time",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 14),
+              ),
+              backgroundColor: Colors.black87,
+              behavior: SnackBarBehavior.fixed,
+              duration: Duration(seconds: 3),
+            ),
           );
         }
+        setState(() => _isLoading = false);
+        return;
+      }
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Medication & Multiple Alarms saved!")));
-          Navigator.pop(context);
+      // 3. PROCEED TO SAVE MEDICATION AND SET NOTIFICATION ALARMS
+      MedicationModel newMed = MedicationModel(
+        id: '',
+        userId: targetUid,
+        name: medName,
+        dosage: _dosageController.text.trim(),
+        diseaseName: disease,
+        frequency: _selectedFrequency,
+        startDate: DateTime.now().toString().substring(0, 10),
+        endDate: "Ongoing",
+        reminderTimes: formattedTimes,
+        stock: stockCount, // Added stock count
+      );
+
+      String res = await DatabaseService().addMedication(newMed);
+
+      if (res == "success") {
+        try {
+          for (int i = 0; i < _selectedTimes.length; i++) {
+            final time = _selectedTimes[i]!;
+            final now = DateTime.now();
+            DateTime scheduledDate =
+            DateTime(now.year, now.month, now.day, time.hour, time.minute);
+
+            if (scheduledDate.isBefore(now)) {
+              scheduledDate = scheduledDate.add(const Duration(days: 1));
+            }
+
+            int notificationId =
+                scheduledDate.millisecondsSinceEpoch.remainder(100000) + i;
+
+            await NotificationService().scheduleNotification(
+              id: notificationId,
+              title: "Time for Dose ${i + 1} of $medName!",
+              body: "Please take ${_dosageController.text}.",
+              scheduledTime: scheduledDate,
+            );
+          }
+
+          if (mounted) {
+            // Optional low stock alert notice when stock is 5 or below
+            if (stockCount != null && stockCount <= 5) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text("Medication saved! Low stock alert: $stockCount left."),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Medication & Alarms saved successfully!"),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            }
+            Navigator.pop(context);
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text("Saved to DB, but Alarm failed: $e")),
+            );
+            Navigator.pop(context);
+          }
         }
-      } catch (e) {
+      } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Saved to DB, but Alarm failed: $e")));
-          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res)));
         }
       }
-    } else {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error checking duplicates: $e")),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-
-    setState(() => _isLoading = false);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _dosageController.dispose();
-    _diseaseController.dispose(); // NEW DISPOSE DISMISSAL
+    _diseaseController.dispose();
+    _stockController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
-        title: const Text("Add Medication", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        backgroundColor: const Color(0xFF4CA1AF),
+        title: const Text(
+          "Add Medication",
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+        backgroundColor: primaryNavy,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
         child: Column(
           children: [
+            // HEADER BANNER
             Container(
               width: double.infinity,
               padding: const EdgeInsets.only(bottom: 30, left: 24, right: 24, top: 10),
               decoration: const BoxDecoration(
-                color: Color(0xFF4CA1AF),
+                color: primaryNavy,
                 borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(30),
                   bottomRight: Radius.circular(30),
@@ -175,23 +287,36 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("New Prescription", style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text(
+                    "New Prescription",
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
                   SizedBox(height: 8),
-                  Text("Set up medication and exact alarms.", style: TextStyle(fontSize: 14, color: Colors.white70)),
+                  Text(
+                    "Set up medication and exact alarms.",
+                    style: TextStyle(fontSize: 14, color: Colors.white70),
+                  ),
                 ],
               ),
             ),
+
+            // INPUT FORM CARD
             Padding(
               padding: const EdgeInsets.all(24.0),
               child: Card(
-                elevation: 8,
+                elevation: 6,
                 shadowColor: Colors.black12,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Medicine Name
                       _buildInputField(
                         controller: _nameController,
                         label: "Medicine Name",
@@ -199,6 +324,8 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                         icon: Icons.medical_services_outlined,
                       ),
                       const SizedBox(height: 16),
+
+                      // Dosage
                       _buildInputField(
                         controller: _dosageController,
                         label: "Dosage",
@@ -207,17 +334,21 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                       ),
                       const SizedBox(height: 16),
 
+                      // Frequency Dropdown
                       DropdownButtonFormField<String>(
                         decoration: InputDecoration(
                           labelText: "Frequency",
-                          prefixIcon: const Icon(Icons.update, color: Color(0xFF4CA1AF)),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          prefixIcon: const Icon(Icons.update, color: primaryNavy),
+                          filled: true,
+                          fillColor: const Color(0xFFF4F6F8),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF4CA1AF), width: 2),
+                            borderSide: const BorderSide(color: primaryNavy, width: 2),
                           ),
-                          filled: true,
-                          fillColor: Colors.grey[50],
                         ),
                         value: _selectedFrequency,
                         items: ['Once a day', 'Twice a day', '3 times a day']
@@ -227,18 +358,36 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // NEW DESIGN COMPONENT: Custom disease field layout positioned directly underneath frequency
+                      // Disease / Condition
                       _buildInputField(
                         controller: _diseaseController,
                         label: "Health Condition / Disease",
                         hint: "e.g., Blood Pressure, Headache",
                         icon: Icons.health_and_safety_outlined,
                       ),
+                      const SizedBox(height: 16),
+
+                      // Stock (Optional Field)
+                      _buildInputField(
+                        controller: _stockController,
+                        label: "Stock (Optional)",
+                        hint: "e.g., 20 pills",
+                        icon: Icons.inventory_2_outlined,
+                        keyboardType: TextInputType.number,
+                      ),
 
                       const SizedBox(height: 28),
-                      const Text("Reminder Times", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF2C3E50))),
+                      const Text(
+                        "Reminder Times",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: primaryNavy,
+                        ),
+                      ),
                       const SizedBox(height: 12),
 
+                      // Time Selectors
                       ListView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -250,31 +399,46 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                               onTap: () => _selectTime(context, index),
                               borderRadius: BorderRadius.circular(12),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 16, horizontal: 16),
                                 decoration: BoxDecoration(
-                                    color: const Color(0xFF4CA1AF).withOpacity(0.05),
-                                    border: Border.all(color: const Color(0xFF4CA1AF).withOpacity(0.3)),
-                                    borderRadius: BorderRadius.circular(12)
+                                  color: primaryNavy.withOpacity(0.05),
+                                  border: Border.all(
+                                      color: primaryNavy.withOpacity(0.2)),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.all(8),
-                                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                                      child: const Icon(Icons.alarm, color: Color(0xFF4CA1AF)),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.alarm,
+                                        color: primaryNavy,
+                                      ),
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
                                       child: Text(
-                                          _selectedTimes[index] == null ? "Tap to select Time for Dose ${index + 1}" : "Dose ${index + 1}: ${_selectedTimes[index]!.format(context)}",
-                                          style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: _selectedTimes[index] == null ? FontWeight.normal : FontWeight.bold,
-                                              color: _selectedTimes[index] == null ? Colors.grey[600] : const Color(0xFF2C3E50)
-                                          )
+                                        _selectedTimes[index] == null
+                                            ? "Tap to select Time for Dose ${index + 1}"
+                                            : "Dose ${index + 1}: ${_selectedTimes[index]!.format(context)}",
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: _selectedTimes[index] == null
+                                              ? FontWeight.normal
+                                              : FontWeight.bold,
+                                          color: _selectedTimes[index] == null
+                                              ? Colors.grey[600]
+                                              : primaryNavy,
+                                        ),
                                       ),
                                     ),
-                                    const Icon(Icons.chevron_right, color: Colors.grey),
+                                    const Icon(Icons.chevron_right,
+                                        color: Colors.grey),
                                   ],
                                 ),
                               ),
@@ -284,20 +448,31 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                       ),
 
                       const SizedBox(height: 32),
+
+                      // Save Button
                       SizedBox(
                         width: double.infinity,
-                        height: 55,
+                        height: 52,
                         child: ElevatedButton(
-                          onPressed: saveMedication,
+                          onPressed: _isLoading ? null : saveMedication,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4CA1AF),
+                            backgroundColor: accentBlue,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             elevation: 2,
                           ),
                           child: _isLoading
                               ? const CircularProgressIndicator(color: Colors.white)
-                              : const Text('SAVE MEDICATION', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+                              : const Text(
+                            'SAVE MEDICATION',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -311,20 +486,30 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     );
   }
 
-  Widget _buildInputField({required TextEditingController controller, required String label, required String hint, required IconData icon}) {
+  Widget _buildInputField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
     return TextField(
       controller: controller,
+      keyboardType: keyboardType,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF4CA1AF)),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        prefixIcon: Icon(icon, color: primaryNavy),
+        filled: true,
+        fillColor: const Color(0xFFF4F6F8),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF4CA1AF), width: 2),
+          borderSide: const BorderSide(color: primaryNavy, width: 2),
         ),
-        filled: true,
-        fillColor: Colors.grey[50],
       ),
     );
   }

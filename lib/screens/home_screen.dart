@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'reminders_dashboard.dart';
 import 'measurement_list_screen.dart';
 import 'activity_list_screen.dart';
-import 'medical_professional_screen.dart'; // Target directory hub screen
+import 'medical_professional_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? viewingPatientId;
@@ -17,6 +17,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _userName = "Loading...";
   bool _isRequestingCaregiver = false;
+
+  static const Color primaryNavy = Color(0xFF0F3866);
 
   @override
   void initState() {
@@ -46,16 +48,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final String streamTargetUserId = widget.viewingPatientId ?? FirebaseAuth.instance.currentUser?.uid ?? '';
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFFF4F6F8),
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Header Section
+            // Header Section (Navy Theme)
             Container(
               padding: const EdgeInsets.only(top: 60, left: 24, right: 24, bottom: 30),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFF4CA1AF), Color(0xFF2C3E50)],
+                  colors: [primaryNavy, Color(0xFF0B2A4C)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -82,7 +84,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 20),
                   const Text("Hello,", style: TextStyle(color: Colors.white70, fontSize: 18)),
-                  Text(_userName, style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+                  Text(
+                    _userName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -104,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: CircularProgressIndicator(color: primaryNavy)),
                   );
                 }
 
@@ -137,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withAlpha(13), // Fixed deprecated withOpacity
+                            color: Colors.black.withAlpha(13),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
@@ -148,10 +157,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4CA1AF).withAlpha(25), // Fixed deprecated withOpacity
+                              color: primaryNavy.withAlpha(25),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.note_alt_outlined, color: Color(0xFF4CA1AF)),
+                            child: const Icon(Icons.note_alt_outlined, color: primaryNavy),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -173,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF2C3E50),
+                                    color: primaryNavy,
                                   ),
                                 ),
                               ],
@@ -183,15 +192,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
 
-                    // Caregiver Recommendation Banner with Request Button
+                    // Caregiver Recommendation Banner
                     if (caregiverRecommended)
                       Container(
                         margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withAlpha(25), // Fixed deprecated withOpacity
+                          color: Colors.orange.withAlpha(25),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.orange.withAlpha(76)), // Fixed deprecated withOpacity
+                          border: Border.all(color: Colors.orange.withAlpha(76)),
                         ),
                         child: Row(
                           children: [
@@ -208,7 +217,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // Request Caregiver Button Integration
                             TextButton(
                               style: TextButton.styleFrom(
                                 backgroundColor: const Color(0xFF855D10).withAlpha(30),
@@ -219,7 +227,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                               ),
-                              onPressed: _isRequestingCaregiver ? null : () async {
+                              onPressed: _isRequestingCaregiver
+                                  ? null
+                                  : () async {
                                 final user = FirebaseAuth.instance.currentUser;
                                 if (user == null) return;
 
@@ -279,7 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
 
-            // Grid Buttons Dashboard Layout
+            // Grid Buttons Dashboard Layout (Navy Theme)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               child: GridView.count(
@@ -340,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withAlpha(13), // Fixed deprecated withOpacity
+              color: Colors.black.withAlpha(13),
               blurRadius: 5,
               offset: const Offset(0, 2),
             )
@@ -349,14 +359,14 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 40, color: const Color(0xFF4CA1AF)),
+            Icon(icon, size: 40, color: primaryNavy),
             const SizedBox(height: 10),
             Text(
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF2C3E50),
+                color: primaryNavy,
                 fontSize: 13,
               ),
             ),

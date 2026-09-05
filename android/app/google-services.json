@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "287163138298",
-    "project_id": "medicarex-fa4c0",
-    "storage_bucket": "medicarex-fa4c0.firebasestorage.app"
+    "project_number": "438297018316",
+    "project_id": "medicare-app-dfb1a",
+    "storage_bucket": "medicare-app-dfb1a.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:287163138298:android:d36b84f37386d0f34dc943",
+        "mobilesdk_app_id": "1:438297018316:android:d1c2b08b33cab9a718a769",
         "android_client_info": {
           "package_name": "com.example.medicare_app"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCNQuYF7Y8r_fkhKFlAaS6LQD3Gt75bLcc"
+          "current_key": "AIzaSyCYhVyRXH1c2YqlskHiZctHgniOEtIh598"
         }
       ],
       "services": {

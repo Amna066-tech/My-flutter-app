@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'home_screen.dart';
 import 'measurement_tracker_screen.dart';
+import 'pharmacy_screen.dart';
 import 'chatbot_screen.dart';
 import 'profile_screen.dart';
 
@@ -25,21 +26,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // FIXED: Only pass viewingPatientId to HomeScreen
     final List<Widget> screens = [
       HomeScreen(viewingPatientId: widget.viewingPatientId),
       const MeasurementTrackerScreen(),
+      const PharmacyScreen(),
       const ChatbotScreen(),
       const ProfileScreen(),
     ];
 
     return Scaffold(
-      body: screens[_selectedIndex],
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: screens,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.white,
         currentIndex: _selectedIndex,
-        selectedItemColor: const Color(0xFF4CA1AF),
+        selectedItemColor: const Color(0xFF0F3866), // Navy Blue
         unselectedItemColor: Colors.grey,
         onTap: _onItemTapped,
         elevation: 8,
@@ -53,6 +57,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             icon: Icon(Icons.monitor_weight_outlined),
             activeIcon: Icon(Icons.monitor_weight),
             label: 'Tracker',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.local_pharmacy_outlined),
+            activeIcon: Icon(Icons.local_pharmacy),
+            label: 'Pharmacy',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.chat_bubble_outline),

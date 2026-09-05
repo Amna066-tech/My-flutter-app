@@ -23,7 +23,15 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
   final TextEditingController _caregiverEmailController = TextEditingController();
   final TextEditingController _caregiverNameController = TextEditingController();
 
+  // Caregiver relationship options
+  String _selectedRelationship = 'Family Member';
+  final List<String> _relationshipOptions = ['Family Member', 'Friend', 'Other'];
+
   bool _isSubmitting = false;
+
+  // Navy Theme Palette
+  static const Color primaryNavy = Color(0xFF0F3866);
+  static const Color accentBlue = Color(0xFF1E56A0);
 
   @override
   void initState() {
@@ -119,6 +127,7 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
         'patientEmail': user.email?.toLowerCase(),
         'caregiverEmail': cgEmail,
         'caregiverName': cgName,
+        'relationship': _selectedRelationship,
         'status': 'pending',
         'timestamp': FieldValue.serverTimestamp(),
       });
@@ -126,6 +135,9 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Request sent to Caregiver $cgName")));
         _caregiverEmailController.clear();
         _caregiverNameController.clear();
+        setState(() {
+          _selectedRelationship = 'Family Member';
+        });
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
@@ -134,7 +146,6 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
     }
   }
 
-  // DIALOG FORM TO ADD NEW APPOINTMENT
   void _showAddAppointmentDialog() {
     final nameCtrl = TextEditingController();
     final specialtyCtrl = TextEditingController();
@@ -146,7 +157,7 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
       builder: (context) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text("Schedule Appointment", style: TextStyle(fontWeight: FontWeight.bold)),
+          title: const Text("Schedule Appointment", style: TextStyle(fontWeight: FontWeight.bold, color: primaryNavy)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -160,8 +171,13 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
                   readOnly: true,
                   decoration: InputDecoration(
                     labelText: "Select Date",
-                    prefixIcon: const Icon(Icons.calendar_today, color: Color(0xFF4CA1AF)),
+                    labelStyle: const TextStyle(color: primaryNavy),
+                    prefixIcon: const Icon(Icons.calendar_today, color: accentBlue),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: accentBlue, width: 2),
+                    ),
                   ),
                   onTap: () async {
                     DateTime? pickedDate = await showDatePicker(
@@ -169,6 +185,18 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
                       initialDate: DateTime.now(),
                       firstDate: DateTime.now(),
                       lastDate: DateTime(2030),
+                      builder: (context, child) {
+                        return Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: const ColorScheme.light(
+                              primary: primaryNavy,
+                              onPrimary: Colors.white,
+                              onSurface: primaryNavy,
+                            ),
+                          ),
+                          child: child!,
+                        );
+                      },
                     );
                     if (pickedDate != null) {
                       dateCtrl.text = "${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}";
@@ -181,13 +209,30 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
                   readOnly: true,
                   decoration: InputDecoration(
                     labelText: "Select Time",
-                    prefixIcon: const Icon(Icons.access_time, color: Color(0xFF4CA1AF)),
+                    labelStyle: const TextStyle(color: primaryNavy),
+                    prefixIcon: const Icon(Icons.access_time, color: accentBlue),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: accentBlue, width: 2),
+                    ),
                   ),
                   onTap: () async {
                     TimeOfDay? pickedTime = await showTimePicker(
                       context: context,
                       initialTime: TimeOfDay.now(),
+                      builder: (context, child) {
+                        return Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: const ColorScheme.light(
+                              primary: primaryNavy,
+                              onPrimary: Colors.white,
+                              onSurface: primaryNavy,
+                            ),
+                          ),
+                          child: child!,
+                        );
+                      },
                     );
                     if (pickedTime != null) {
                       timeCtrl.text = pickedTime.format(context);
@@ -203,7 +248,7 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
               child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4CA1AF)),
+              style: ElevatedButton.styleFrom(backgroundColor: accentBlue),
               onPressed: () async {
                 final user = FirebaseAuth.instance.currentUser;
                 if (user == null || nameCtrl.text.isEmpty || dateCtrl.text.isEmpty || timeCtrl.text.isEmpty) {
@@ -242,7 +287,7 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
       backgroundColor: Colors.white,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: const Color(0xFF4CA1AF),
+        backgroundColor: primaryNavy,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -251,6 +296,8 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
           isScrollable: false,
           tabs: const [
             Tab(icon: Icon(Icons.medical_services), text: "Doctor"),
@@ -259,10 +306,9 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
           ],
         ),
       ),
-      // SHOW FLOATING ACTION BUTTON ONLY ON APPOINTMENTS TAB (INDEX 2)
       floatingActionButton: _activeTabIndex == 2
           ? FloatingActionButton(
-        backgroundColor: const Color(0xFF4CA1AF),
+        backgroundColor: accentBlue,
         onPressed: _showAddAppointmentDialog,
         child: const Icon(Icons.add, color: Colors.white),
       )
@@ -270,13 +316,13 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
       body: TabBarView(
         controller: _tabController,
         children: [
-          // TAB 1: Doctor Request & Recommendations Response List
+          // TAB 1: Doctor Request & Responses List
           SingleChildScrollView(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Request Doctor Connection", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                const Text("Request Doctor Connection", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primaryNavy)),
                 const SizedBox(height: 16),
                 _buildTextField(_doctorNameController, "Doctor's Name", Icons.person),
                 const SizedBox(height: 12),
@@ -290,9 +336,14 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4CA1AF)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentBlue,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                     onPressed: _isSubmitting ? null : _submitDoctorRequest,
-                    child: _isSubmitting ? const CircularProgressIndicator(color: Colors.white) : const Text("Send Request", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    child: _isSubmitting
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : const Text("Send Request", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
                 ),
                 const SizedBox(height: 32),
@@ -300,7 +351,7 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
                 const SizedBox(height: 16),
                 const Text(
                   "Sent Requests & Responses",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2C3E50)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryNavy),
                 ),
                 const SizedBox(height: 12),
 
@@ -312,7 +363,7 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
                       .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator(color: Color(0xFF4CA1AF)));
+                      return const Center(child: CircularProgressIndicator(color: accentBlue));
                     }
 
                     if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -329,119 +380,29 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
                       );
                     }
 
-                    final requests = snapshot.data!.docs;
-
                     return ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: requests.length,
+                      itemCount: snapshot.data!.docs.length,
                       itemBuilder: (context, index) {
-                        final data = requests[index].data() as Map<String, dynamic>;
-                        final isApproved = data['status'] == 'approved';
-                        final bool suggestCaregiver = data['suggestCaregiver'] == true;
-                        final String recommendations = data['recommendations'] ?? '';
+                        final data = snapshot.data!.docs[index].data() as Map<String, dynamic>;
+                        final docName = data['doctorName'] ?? 'Doctor';
+                        final status = data['status'] ?? 'pending';
+                        final recommendations = data['recommendations'] ?? '';
 
                         return Card(
-                          elevation: 2,
                           margin: const EdgeInsets.only(bottom: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: Colors.grey.shade200),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          child: ListTile(
+                            title: Text("Dr. $docName", style: const TextStyle(fontWeight: FontWeight.bold, color: primaryNavy)),
+                            subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        "Dr. ${data['doctorName'] ?? 'Doctor'}",
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF2C3E50)),
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: isApproved ? Colors.green.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        isApproved ? "Approved" : "Pending",
-                                        style: TextStyle(
-                                          color: isApproved ? Colors.green : Colors.orange,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  "Reason/Symptoms: ${data['reason'] ?? ''}",
-                                  style: const TextStyle(color: Colors.black87, fontSize: 13),
-                                ),
-
-                                // Doctor Recommendations Banner
-                                if (isApproved && recommendations.isNotEmpty) ...[
-                                  const SizedBox(height: 12),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF4CA1AF).withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFF4CA1AF).withValues(alpha: 0.3)),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          "Doctor's Prescribed Advice:",
-                                          style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4CA1AF), fontSize: 13),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          recommendations,
-                                          style: const TextStyle(fontSize: 13, color: Colors.black87),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-
-                                // Caregiver Suggestion Banner
-                                if (isApproved && suggestCaregiver) ...[
-                                  const SizedBox(height: 10),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: Colors.amber.shade50,
-                                      border: Border.all(color: Colors.amber.shade300),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.person_add_alt_1_outlined, color: Colors.amber.shade900, size: 20),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            "Caregiver Suggested: Your doctor recommends continuous at-home monitoring.",
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.amber.shade900,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                Text("Status: ${status.toUpperCase()}", style: TextStyle(fontWeight: FontWeight.bold, color: status == 'accepted' ? Colors.green : Colors.orange)),
+                                if (recommendations.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text("Notes: $recommendations", style: const TextStyle(color: Colors.black87)),
+                                ]
                               ],
                             ),
                           ),
@@ -454,74 +415,140 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
             ),
           ),
 
-          // TAB 2: Caregiver Request Form
+          // TAB 2: Caregiver Request List
           SingleChildScrollView(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Request Caregiver Connection", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                const Text("Add Caregiver Connection", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primaryNavy)),
                 const SizedBox(height: 16),
                 _buildTextField(_caregiverNameController, "Caregiver's Name", Icons.person),
                 const SizedBox(height: 12),
                 _buildTextField(_caregiverEmailController, "Caregiver's Email", Icons.email, keyboardType: TextInputType.emailAddress),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _selectedRelationship,
+                  decoration: InputDecoration(
+                    labelText: "Relationship",
+                    labelStyle: const TextStyle(color: primaryNavy),
+                    prefixIcon: const Icon(Icons.family_restroom, color: accentBlue),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  items: _relationshipOptions.map((String rel) {
+                    return DropdownMenuItem<String>(value: rel, child: Text(rel));
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedRelationship = val);
+                  },
+                ),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4CA1AF)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentBlue,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                     onPressed: _isSubmitting ? null : _submitCaregiverRequest,
                     child: _isSubmitting
                         ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text("Send Request", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        : const Text("Send Caregiver Request", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
+                ),
+                const SizedBox(height: 32),
+                const Divider(thickness: 1.2),
+                const SizedBox(height: 16),
+                const Text("Caregiver Requests", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryNavy)),
+                const SizedBox(height: 12),
+
+                // STREAM BUILDER FOR CAREGIVER REQUESTS
+                StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('caregiver_requests')
+                      .where('patientEmail', isEqualTo: userEmail)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator(color: accentBlue));
+                    }
+
+                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(12)),
+                        child: const Center(child: Text("No caregiver requests added yet.", style: TextStyle(color: Colors.grey))),
+                      );
+                    }
+
+                    return ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: snapshot.data!.docs.length,
+                      itemBuilder: (context, index) {
+                        final data = snapshot.data!.docs[index].data() as Map<String, dynamic>;
+                        final name = data['caregiverName'] ?? 'Caregiver';
+                        final relation = data['relationship'] ?? 'Family';
+                        final status = data['status'] ?? 'pending';
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          child: ListTile(
+                            title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: primaryNavy)),
+                            subtitle: Text("Relationship: $relation\nStatus: ${status.toUpperCase()}"),
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ],
             ),
           ),
 
-          // TAB 3: Appointments List
+          // TAB 3: Scheduled Appointments Stream
           StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('appointments').where('patientId', isEqualTo: user?.uid).snapshots(),
+            stream: FirebaseFirestore.instance
+                .collection('appointments')
+                .where('patientId', isEqualTo: user?.uid ?? '')
+                .snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: Color(0xFF4CA1AF)));
+                return const Center(child: CircularProgressIndicator(color: accentBlue));
               }
 
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                 return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.calendar_today_outlined, size: 64, color: Colors.grey),
-                      SizedBox(height: 12),
-                      Text("No appointments scheduled.", style: TextStyle(fontSize: 16, color: Colors.grey)),
-                    ],
-                  ),
+                  child: Text("No appointments scheduled yet.\nTap '+' to add one.", textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 16)),
                 );
               }
 
-              final docs = snapshot.data!.docs;
               return ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: docs.length,
+                itemCount: snapshot.data!.docs.length,
                 itemBuilder: (context, index) {
-                  var data = docs[index].data() as Map<String, dynamic>;
+                  final doc = snapshot.data!.docs[index];
+                  final data = doc.data() as Map<String, dynamic>;
+
                   return Card(
-                    elevation: 1,
+                    elevation: 3,
                     margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: Colors.grey.shade100),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     child: ListTile(
-                      contentPadding: const EdgeInsets.all(16),
-                      title: Text(data['doctorName'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text("${data['specialty'] ?? ''} - ${data['date']} at ${data['time']}"),
-                      leading: CircleAvatar(
-                        backgroundColor: const Color(0xFF4CA1AF).withValues(alpha: 0.1),
-                        child: const Icon(Icons.event, color: Color(0xFF4CA1AF)),
+                      leading: const CircleAvatar(
+                        backgroundColor: primaryNavy,
+                        child: Icon(Icons.calendar_month, color: Colors.white),
+                      ),
+                      title: Text(data['doctorName'] ?? 'Doctor', style: const TextStyle(fontWeight: FontWeight.bold, color: primaryNavy)),
+                      subtitle: Text("${data['specialty'] ?? ''}\nDate: ${data['date']} at ${data['time']}"),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.redAccent),
+                        onPressed: () async {
+                          await FirebaseFirestore.instance.collection('appointments').doc(doc.id).delete();
+                        },
                       ),
                     ),
                   );
@@ -534,15 +561,20 @@ class _MedicalProfessionalScreenState extends State<MedicalProfessionalScreen> w
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String label, IconData icon, {TextInputType? keyboardType, int maxLines = 1}) {
+  Widget _buildTextField(TextEditingController controller, String label, IconData icon, {TextInputType keyboardType = TextInputType.text, int maxLines = 1}) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: const Color(0xFF4CA1AF)),
+        labelStyle: const TextStyle(color: primaryNavy),
+        prefixIcon: Icon(icon, color: accentBlue),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: accentBlue, width: 2),
+        ),
       ),
     );
   }
